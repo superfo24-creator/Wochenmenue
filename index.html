@@ -1,0 +1,1679 @@
+<!DOCTYPE html>
+<html lang="de-CH">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>WochenMenü – Automatischer Essensplaner</title>
+  <meta name="application-name" content="WochenMenü" />
+  <meta name="apple-mobile-web-app-title" content="WochenMenü" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="theme-color" content="#059669" />
+
+  <!-- Eingebettetes Web-App-Manifest & Icon für 'Zum Startbildschirm hinzufügen' -->
+  <link id="pwa-manifest" rel="manifest" />
+  <link id="pwa-icon" rel="icon" type="image/svg+xml" />
+  <link id="apple-icon" rel="apple-touch-icon" />
+
+  <!-- Tailwind CSS & Inter Schriftart -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Versteckt Scrollbars bei horizontalen Filter-Leisten */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    @keyframes fadeSlideIn {
+      from {
+        opacity: 0;
+        transform: translate(-50%, -10px);
+      }
+      to {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+    }
+    .toast-anim {
+      animation: fadeSlideIn 0.22s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-stone-50 text-stone-800 min-h-screen pb-28 md:pb-12 selection:bg-emerald-200">
+
+  <!-- TOAST BENACHRICHTIGUNG -->
+  <div id="toast" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-stone-900 text-white px-5 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-sm font-medium max-w-[92vw] toast-anim">
+    <svg class="w-5 h-5 text-emerald-400 shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+      <path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7" />
+    </svg>
+    <span id="toast-text">Gespeichert</span>
+  </div>
+
+  <!-- KOPFZEILE -->
+  <header class="bg-white border-b border-stone-200 sticky top-0 z-30 shadow-xs">
+    <div class="max-w-5xl mx-auto px-4 py-3.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3v7a4 4 0 004 4h0a4 4 0 004-4V3M7 3v18M17 3v18M17 3c2.5 0 4 2 4 5s-1.5 5-4 5" />
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight text-stone-900 leading-tight">
+            WochenMenü
+          </h1>
+          <p class="text-xs text-stone-500 hidden sm:block">
+            Automatik-Planer für eure Lieblingsgerichte
+          </p>
+        </div>
+      </div>
+
+      <!-- DESKTOP / KÜHLSCHRANK NAVIGATION -->
+      <nav class="hidden md:flex items-center bg-stone-100 p-1 rounded-xl border border-stone-200">
+        <button data-tab="plan" class="nav-btn-desktop flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="18" rx="2" />
+            <path d="M16 2v4M8 2v4M3 10h18" />
+          </svg>
+          Wochenplan
+        </button>
+        <button data-tab="shopping" class="nav-btn-desktop flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="9" cy="21" r="1" />
+            <circle cx="20" cy="21" r="1" />
+            <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6" />
+          </svg>
+          Einkaufsliste
+          <span id="badge-shopping-desktop" class="hidden bg-emerald-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+        </button>
+        <button data-tab="pool" class="nav-btn-desktop flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M3 3v7a4 4 0 004 4h0a4 4 0 004-4V3M7 3v18M17 3v18M17 3c2.5 0 4 2 4 5s-1.5 5-4 5" />
+          </svg>
+          Pool (<span class="pool-count-label">16</span>)
+        </button>
+      </nav>
+
+      <!-- BACKUP / TEILEN BUTTON -->
+      <button id="btn-open-backup" class="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200/80 active:scale-95 transition text-xs sm:text-sm font-semibold text-stone-700 border border-stone-200 cursor-pointer">
+        <svg class="w-4 h-4 text-emerald-600 shrink-0" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+        </svg>
+        <span>Backup / Teilen</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- HAUPTINHALT -->
+  <main class="max-w-5xl mx-auto px-4 pt-5 sm:pt-7">
+
+    <!-- ========================================================= -->
+    <!-- TAB 1: WOCHENPLAN                                         -->
+    <!-- ========================================================= -->
+    <section id="view-plan" class="space-y-6">
+      <!-- AUTOMATIK-BOX -->
+      <div class="bg-white rounded-2xl p-4 sm:p-6 border border-stone-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+        <div class="space-y-1.5">
+          <h2 class="text-lg sm:text-xl font-bold text-stone-900">
+            Euer Wochenplan auf Knopfdruck
+          </h2>
+          <p class="text-sm text-stone-500">
+            Mischt eure <span class="pool-count-label font-semibold text-stone-700">16</span> Stammgerichte automatisch und ohne Duplikate.
+          </p>
+          <label class="inline-flex items-center gap-2.5 pt-1 cursor-pointer select-none">
+            <input id="chk-free-sunday" type="checkbox" checked class="w-4 h-4 rounded text-emerald-600 focus:ring-emerald-500 border-stone-300 cursor-pointer" />
+            <span class="text-xs sm:text-sm text-stone-600 font-medium">
+              Sonntag für Reste frei lassen
+            </span>
+          </label>
+        </div>
+
+        <button id="btn-autofill-week" class="flex items-center justify-center gap-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white font-bold px-6 py-4 rounded-xl shadow-sm transition text-base cursor-pointer shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+          </svg>
+          Woche automatisch füllen
+        </button>
+      </div>
+
+      <!-- WOCHENTAGE-RASTER -->
+      <div id="week-days-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+      <!-- AKTIONEN UNTER DEM PLAN -->
+      <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <button id="btn-copy-plan-text" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-semibold text-sm transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="9" y="9" width="13" height="13" rx="2" />
+            <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+          </svg>
+          Plan als Text kopieren
+        </button>
+
+        <button id="btn-push-to-shopping" class="flex items-center justify-center gap-2.5 px-6 py-3.5 rounded-xl bg-stone-900 hover:bg-stone-800 active:scale-[0.98] text-white font-bold text-base shadow-sm transition cursor-pointer">
+          <svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <circle cx="9" cy="21" r="1" />
+            <circle cx="20" cy="21" r="1" />
+            <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6" />
+          </svg>
+          Wochenplan auf Einkaufsliste setzen
+        </button>
+      </div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 2: EINKAUFSLISTE                                      -->
+    <!-- ========================================================= -->
+    <section id="view-shopping" class="hidden space-y-5">
+      <!-- ZUSATZARTIKEL SCHNELLEINGABE -->
+      <form id="form-quick-add" class="bg-white rounded-2xl p-3.5 sm:p-4 border border-stone-200 shadow-xs flex flex-col sm:flex-row gap-2.5">
+        <input id="input-quick-name" type="text" placeholder="Zusatzartikel (z. B. Zopf, Milch, Kaffee, Bananen)..." class="flex-1 rounded-xl border border-stone-200 bg-stone-50 px-4 py-3 text-base focus:bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        <div class="flex gap-2">
+          <select id="select-quick-aisle" class="flex-1 sm:w-52 rounded-xl border border-stone-200 bg-stone-50 px-3 py-3 text-sm font-medium text-stone-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+            <option value="Gemüse & Früchte">Gemüse & Früchte</option>
+            <option value="Kühlregal & Milchprodukte">Kühlregal & Milchprodukte</option>
+            <option value="Fleisch & Alternativen">Fleisch & Alternativen</option>
+            <option value="Vorrat & Teigwaren" selected>Vorrat & Teigwaren</option>
+            <option value="Gewürze & Sonstiges">Gewürze & Sonstiges</option>
+          </select>
+          <button type="submit" class="px-5 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold text-sm flex items-center gap-1.5 shrink-0 transition cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            <span>Dazu</span>
+          </button>
+        </div>
+      </form>
+
+      <!-- STATUS & LÖSCH-AKTIONEN -->
+      <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+        <div id="shopping-status-text" class="text-sm font-semibold text-stone-600">
+          0 offene Artikel
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btn-copy-shopping-text" class="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white border border-stone-200 hover:bg-stone-100 text-stone-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <rect x="9" y="9" width="13" height="13" rx="2" />
+              <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+            </svg>
+            Liste kopieren
+          </button>
+          <button id="btn-clear-checked" class="hidden flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-rose-50 border border-rose-200 hover:bg-rose-100 text-rose-700 text-xs sm:text-sm font-semibold transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+            </svg>
+            Abgehakte löschen
+          </button>
+        </div>
+      </div>
+
+      <!-- EINKAUFSLISTE CONTAINER -->
+      <div id="shopping-list-container" class="space-y-4"></div>
+    </section>
+
+    <!-- ========================================================= -->
+    <!-- TAB 3: POOL (EIGENE STAMMGERICHTE)                        -->
+    <!-- ========================================================= -->
+    <section id="view-pool" class="hidden space-y-5">
+      <!-- KOPFBEREICH POOL -->
+      <div class="bg-white rounded-2xl p-4 sm:p-5 border border-stone-200 shadow-xs flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+        <div>
+          <h2 class="text-lg font-bold text-stone-900">
+            Euer persönlicher Gerichte-Pool (<span class="pool-count-label">16</span>)
+          </h2>
+          <p class="text-sm text-stone-500">
+            Hier stehen eure Lieblingsgerichte inklusive Zutaten für die automatische Einkaufsliste.
+          </p>
+        </div>
+
+        <button id="btn-new-dish" class="flex items-center justify-center gap-2 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold px-5 py-3 rounded-xl shadow-xs transition shrink-0 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+          </svg>
+          Neues Gericht
+        </button>
+      </div>
+
+      <!-- KATEGORIE-FILTER -->
+      <div id="pool-filter-bar" class="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar"></div>
+
+      <!-- GERICHTE LISTE -->
+      <div id="pool-dishes-container" class="grid grid-cols-1 md:grid-cols-2 gap-3.5"></div>
+
+      <!-- POOL RESET / ALLE LÖSCHEN -->
+      <div class="pt-4 flex flex-wrap items-center justify-end gap-3 border-t border-stone-200">
+        <button id="btn-restore-defaults" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-stone-600 hover:bg-stone-200/70 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          Standard-Gerichte wiederherstellen
+        </button>
+        <button id="btn-delete-all-dishes" class="flex items-center gap-1.5 px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-rose-600 bg-rose-50 hover:bg-rose-100 border border-rose-200 transition cursor-pointer">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+          Alle löschen
+        </button>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE UNTERE NAVIGATION (Google Pixel Touch-Optimiert) -->
+  <nav class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-stone-200 z-30 px-2 py-1.5 flex items-center justify-around shadow-lg">
+    <button data-tab="plan" class="nav-btn-mobile flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="3" y="4" width="18" height="18" rx="2" />
+        <path d="M16 2v4M8 2v4M3 10h18" />
+      </svg>
+      <span class="text-xs">Wochenplan</span>
+    </button>
+
+    <button data-tab="shopping" class="nav-btn-mobile flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl relative transition">
+      <div class="relative">
+        <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <circle cx="9" cy="21" r="1" />
+          <circle cx="20" cy="21" r="1" />
+          <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6" />
+        </svg>
+        <span id="badge-shopping-mobile" class="hidden absolute -top-1.5 -right-2.5 bg-emerald-600 text-white text-[10px] font-bold px-1.5 rounded-full">0</span>
+      </div>
+      <span class="text-xs">Einkaufsliste</span>
+    </button>
+
+    <button data-tab="pool" class="nav-btn-mobile flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl transition">
+      <svg class="w-5 h-5 mb-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M3 3v7a4 4 0 004 4h0a4 4 0 004-4V3M7 3v18M17 3v18M17 3c2.5 0 4 2 4 5s-1.5 5-4 5" />
+      </svg>
+      <span class="text-xs">Pool (<span class="pool-count-label">16</span>)</span>
+    </button>
+  </nav>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 1: GERICHT BEARBEITEN / NEU ANLEGEN                 -->
+  <!-- ========================================================= -->
+  <div id="modal-dish" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-2xl w-full max-h-[92vh] flex flex-col shadow-2xl">
+      <div class="px-5 py-4 border-b border-stone-200 flex items-center justify-between shrink-0">
+        <h3 id="modal-dish-title" class="text-lg font-bold text-stone-900">Neues Stammgericht anlegen</h3>
+        <button id="btn-close-dish-modal" type="button" class="p-2 rounded-xl text-stone-400 hover:bg-stone-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <form id="form-dish" class="p-5 overflow-y-auto space-y-5 flex-1">
+        <input type="hidden" id="dish-edit-id" />
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="sm:col-span-2">
+            <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">
+              Name des Gerichts *
+            </label>
+            <input id="dish-edit-name" type="text" required placeholder="z. B. Älplermagronen" class="w-full rounded-xl border border-stone-300 px-3.5 py-2.5 text-base font-semibold focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase tracking-wider text-stone-500 mb-1.5">
+              Kategorie
+            </label>
+            <select id="dish-edit-category" class="w-full rounded-xl border border-stone-300 px-3 py-2.5 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-emerald-500">
+              <option value="pasta_reis">Pasta & Reis</option>
+              <option value="kartoffeln">Kartoffeln & Rösti</option>
+              <option value="fleisch_vegi">Fleisch & Vegi</option>
+              <option value="schnell_reste">Schnell & Ofen</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="space-y-2.5">
+          <label class="block text-xs font-bold uppercase tracking-wider text-stone-500">
+            Zutaten für die Einkaufsliste
+          </label>
+          <div id="dish-ingredients-rows" class="space-y-2.5"></div>
+          <button id="btn-add-ingredient-row" type="button" class="w-full py-2.5 rounded-xl border-2 border-dashed border-stone-300 hover:border-emerald-500 text-stone-600 hover:text-emerald-700 text-sm font-semibold flex items-center justify-center gap-1.5 transition cursor-pointer">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+            </svg>
+            Weitere Zutat hinzufügen
+          </button>
+        </div>
+      </form>
+
+      <div class="px-5 py-4 border-t border-stone-200 bg-stone-50 rounded-b-2xl flex justify-end gap-2.5 shrink-0">
+        <button id="btn-cancel-dish-modal" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-stone-600 hover:bg-stone-200/70 cursor-pointer">
+          Abbrechen
+        </button>
+        <button id="btn-submit-dish-form" type="button" class="px-6 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-xs cursor-pointer">
+          Gericht speichern
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 2: BACKUP / TEILEN (WHATSAPP, SIGNAL, JSON)         -->
+  <!-- ========================================================= -->
+  <div id="modal-backup" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white rounded-t-3xl sm:rounded-2xl max-w-xl w-full max-h-[92vh] flex flex-col shadow-2xl">
+      <div class="px-5 py-4 border-b border-stone-200 flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.684 13.342C8.886 12.938 9 12.482 9 12c0-.482-.114-.938-.316-1.342m0 2.684a3 3 0 110-2.684m0 2.684l6.632 3.316m-6.632-6l6.632-3.316m0 0a3 3 0 105.367-2.684 3 3 0 00-5.367 2.684zm0 9.316a3 3 0 105.368 2.684 3 3 0 00-5.368-2.684z" />
+            </svg>
+          </div>
+          <h3 class="text-lg font-bold text-stone-900">Backup & Geräte-Austausch</h3>
+        </div>
+        <button id="btn-close-backup-modal" type="button" class="p-2 rounded-xl text-stone-400 hover:bg-stone-100 cursor-pointer">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 flex-1">
+        <p class="text-sm text-stone-600 leading-relaxed">
+          Alle Daten werden automatisch lokal auf diesem Gerät gespeichert. Um euren aktuellen Stand (Pool, Wochenplan &amp; Einkaufsliste) auf das zweite <strong>Google Pixel</strong> oder das <strong>Samsung Food Center</strong> zu übertragen, könnt ihr den kompakten Austausch-Code kopieren und z. B. per WhatsApp oder Signal senden.
+        </p>
+
+        <!-- EXPORT BEREICH -->
+        <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-stone-500">1. Aktuellen Stand teilen / sichern</span>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btn-copy-sync-code" type="button" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <rect x="9" y="9" width="13" height="13" rx="2" />
+                <path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1" />
+              </svg>
+              Austausch-Code kopieren
+            </button>
+            <button id="btn-download-json" type="button" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white border border-stone-300 hover:bg-stone-100 text-stone-800 font-semibold text-sm transition cursor-pointer">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+              </svg>
+              JSON-Datei speichern
+            </button>
+          </div>
+        </div>
+
+        <!-- IMPORT BEREICH -->
+        <div class="bg-stone-50 p-4 rounded-2xl border border-stone-200 space-y-3">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold uppercase tracking-wider text-stone-500">2. Stand vom anderen Gerät einfügen</span>
+            <label class="text-xs font-semibold text-emerald-700 hover:underline cursor-pointer">
+              JSON-Datei laden
+              <input id="input-import-json-file" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+          <textarea id="textarea-import-code" rows="3" placeholder="Hier den empfangenen Austausch-Code oder JSON-Text einfügen..." class="w-full rounded-xl border border-stone-300 bg-white p-3 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-emerald-500"></textarea>
+          <button id="btn-apply-import" type="button" class="w-full py-3 rounded-xl bg-stone-900 hover:bg-stone-800 text-white font-bold text-sm transition cursor-pointer">
+            Daten übernehmen &amp; überschreiben
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================================= -->
+  <!-- MODAL 3: BESTÄTIGUNGSDIALOG (STATT BROWSER CONFIRM)       -->
+  <!-- ========================================================= -->
+  <div id="modal-confirm" class="hidden fixed inset-0 bg-stone-900/50 backdrop-blur-xs z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-6 shadow-2xl space-y-4">
+      <h3 id="confirm-title" class="text-lg font-bold text-stone-900">Bestätigen</h3>
+      <p id="confirm-message" class="text-sm text-stone-600 leading-relaxed"></p>
+      <div class="flex justify-end gap-2.5 pt-2">
+        <button id="btn-confirm-cancel" type="button" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-stone-600 hover:bg-stone-100 cursor-pointer">
+          Abbrechen
+        </button>
+        <button id="btn-confirm-ok" type="button" class="px-4 py-2.5 rounded-xl text-sm font-bold text-white bg-rose-600 hover:bg-rose-700 cursor-pointer">
+          Ja, ausführen
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PWA MANIFEST & STARTBILDSCHIRM-ICON DYNAMISCH GENERIEREN
+    // =========================================================================
+    (function setupPWA() {
+      try {
+        const iconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+          <rect width="512" height="512" rx="112" fill="#059669"/>
+          <path d="M168 112v112a48 48 0 0048 48h0a48 48 0 0048-48V112M216 112v288M328 112v288M328 112c36 0 56 28 56 68s-20 68-56 68"
+                fill="none" stroke="#ffffff" stroke-width="32" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>`;
+        const iconDataUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(iconSvg);
+        document.getElementById('pwa-icon').href = iconDataUrl;
+        document.getElementById('apple-icon').href = iconDataUrl;
+
+        const manifestObj = {
+          name: 'WochenMenü – Automatischer Essensplaner',
+          short_name: 'WochenMenü',
+          start_url: window.location.href,
+          display: 'standalone',
+          background_color: '#fafaf9',
+          theme_color: '#059669',
+          icons: [
+            {
+              src: iconDataUrl,
+              sizes: '512x512',
+              type: 'image/svg+xml',
+              purpose: 'any maskable'
+            }
+          ]
+        };
+        const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/manifest+json' });
+        document.getElementById('pwa-manifest').href = URL.createObjectURL(manifestBlob);
+      } catch (e) {
+        console.warn('Manifest-Setup übersprungen:', e);
+      }
+    })();
+
+    // =========================================================================
+    // 2. KONSTANTEN & 16 SCHWEIZER ALLTAGSGERICHTE
+    // =========================================================================
+    const STORAGE_KEY = 'wochenmenue_ch_v1';
+
+    const DAYS_OF_WEEK = [
+      'Montag',
+      'Dienstag',
+      'Mittwoch',
+      'Donnerstag',
+      'Freitag',
+      'Samstag',
+      'Sonntag'
+    ];
+
+    const DISH_CATEGORIES = {
+      pasta_reis: { label: 'Pasta & Reis', badge: 'bg-amber-100 text-amber-800 border-amber-200' },
+      kartoffeln: { label: 'Kartoffeln & Rösti', badge: 'bg-yellow-100 text-yellow-800 border-yellow-200' },
+      fleisch_vegi: { label: 'Fleisch & Vegi', badge: 'bg-emerald-100 text-emerald-800 border-emerald-200' },
+      schnell_reste: { label: 'Schnell & Ofen', badge: 'bg-sky-100 text-sky-800 border-sky-200' }
+    };
+
+    const AISLE_CATEGORIES = [
+      'Gemüse & Früchte',
+      'Kühlregal & Milchprodukte',
+      'Fleisch & Alternativen',
+      'Vorrat & Teigwaren',
+      'Gewürze & Sonstiges'
+    ];
+
+    const UNITS = ['g', 'kg', 'ml', 'dl', 'l', 'Stk', 'Pack', 'Dose', 'EL', 'TL', 'Bund'];
+
+    const DEFAULT_DISHES = [
+      {
+        id: 'd1',
+        name: 'Älplermagronen mit Apfelmus',
+        category: 'pasta_reis',
+        ingredients: [
+          { name: 'Magronen (Teigwaren)', amount: 500, unit: 'g', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Kartoffeln (festkochend)', amount: 400, unit: 'g', aisle: 'Gemüse & Früchte' },
+          { name: 'Reibkäse (Gruyère)', amount: 200, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Vollrahm', amount: 2.5, unit: 'dl', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Zwiebeln', amount: 2, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Apfelmus', amount: 1, unit: 'Dose', aisle: 'Vorrat & Teigwaren' }
+        ]
+      },
+      {
+        id: 'd2',
+        name: 'Spaghetti Bolognese',
+        category: 'pasta_reis',
+        ingredients: [
+          { name: 'Spaghetti', amount: 500, unit: 'g', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Hackfleisch (Rind/Schwein)', amount: 400, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Pelati / Gehackte Tomaten', amount: 2, unit: 'Dose', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Rüebli', amount: 2, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Zwiebeln', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Reibkäse (Sbrinz/Parmesan)', amount: 100, unit: 'g', aisle: 'Kühlregal & Milchprodukte' }
+        ]
+      },
+      {
+        id: 'd3',
+        name: 'Fajitas mit Poulet & Peperoni',
+        category: 'fleisch_vegi',
+        ingredients: [
+          { name: 'Weizentortillas', amount: 1, unit: 'Pack', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Pouletgeschnetzeltes', amount: 400, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Peperoni (rot/gelb)', amount: 2, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Sauerrahm / Crème Fraîche', amount: 1, unit: 'Pack', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Reibkäse', amount: 150, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Fajita-Gewürzmischung', amount: 1, unit: 'Pack', aisle: 'Gewürze & Sonstiges' }
+        ]
+      },
+      {
+        id: 'd4',
+        name: 'Riz Casimir',
+        category: 'pasta_reis',
+        ingredients: [
+          { name: 'Langkornreis', amount: 300, unit: 'g', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Pouletgeschnetzeltes', amount: 400, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Ananas (Dosen)', amount: 1, unit: 'Dose', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Bananen', amount: 2, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Halbrahm', amount: 2.5, unit: 'dl', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Currypulver', amount: 2, unit: 'EL', aisle: 'Gewürze & Sonstiges' }
+        ]
+      },
+      {
+        id: 'd5',
+        name: 'Hörnli mit Gehacktem',
+        category: 'pasta_reis',
+        ingredients: [
+          { name: 'Hörnli (Teigwaren)', amount: 500, unit: 'g', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Hackfleisch (Rind)', amount: 400, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Zwiebeln', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Tomatenpüree', amount: 2, unit: 'EL', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Reibkäse', amount: 150, unit: 'g', aisle: 'Kühlregal & Milchprodukte' }
+        ]
+      },
+      {
+        id: 'd6',
+        name: 'Raclette mit Gschwellti',
+        category: 'kartoffeln',
+        ingredients: [
+          { name: 'Raclettekäse (Scheiben)', amount: 600, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Kartoffeln (festkochend)', amount: 800, unit: 'g', aisle: 'Gemüse & Früchte' },
+          { name: 'Essiggurken & Silberzwiebeln', amount: 1, unit: 'Dose', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Raclette-Gewürz', amount: 1, unit: 'Pack', aisle: 'Gewürze & Sonstiges' }
+        ]
+      },
+      {
+        id: 'd7',
+        name: 'Gschwellti mit Käse & Butter',
+        category: 'kartoffeln',
+        ingredients: [
+          { name: 'Kartoffeln (festkochend)', amount: 800, unit: 'g', aisle: 'Gemüse & Früchte' },
+          { name: 'Hartkäse / Alpkäse (Stück)', amount: 300, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Butter', amount: 1, unit: 'Pack', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Blattsalat', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' }
+        ]
+      },
+      {
+        id: 'd8',
+        name: 'Pouletgeschnetzeltes an Rahmsauce mit Rösti',
+        category: 'kartoffeln',
+        ingredients: [
+          { name: 'Pouletgeschnetzeltes', amount: 400, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Fertigrösti', amount: 500, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Champignons', amount: 250, unit: 'g', aisle: 'Gemüse & Früchte' },
+          { name: 'Halbrahm', amount: 2.5, unit: 'dl', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Zwiebeln', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' }
+        ]
+      },
+      {
+        id: 'd9',
+        name: 'Birchermüesli mit frischen Früchten',
+        category: 'schnell_reste',
+        ingredients: [
+          { name: 'Haferflocken (fein)', amount: 250, unit: 'g', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Naturejoghurt', amount: 500, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Äpfel', amount: 2, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Bananen', amount: 2, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Beeren-Mix', amount: 250, unit: 'g', aisle: 'Gemüse & Früchte' }
+        ]
+      },
+      {
+        id: 'd10',
+        name: 'Elsässer Flammkuchen',
+        category: 'schnell_reste',
+        ingredients: [
+          { name: 'Flammkuchenteig (ausgewallt)', amount: 2, unit: 'Pack', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Crème Fraîche', amount: 2, unit: 'Pack', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Speckwürfeli', amount: 200, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Zwiebeln', amount: 2, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Blattsalat', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' }
+        ]
+      },
+      {
+        id: 'd11',
+        name: 'Gnocchi-Pfanne mit Cherrytomaten & Mozzarella',
+        category: 'schnell_reste',
+        ingredients: [
+          { name: 'Gnocchi (Kühlregal)', amount: 500, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Cherrytomaten', amount: 250, unit: 'g', aisle: 'Gemüse & Früchte' },
+          { name: 'Mozzarella', amount: 150, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Frischer Basilikum', amount: 1, unit: 'Bund', aisle: 'Gemüse & Früchte' }
+        ]
+      },
+      {
+        id: 'd12',
+        name: 'Hausgemachte Lasagne',
+        category: 'pasta_reis',
+        ingredients: [
+          { name: 'Lasagneblätter', amount: 1, unit: 'Pack', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Hackfleisch (Rind)', amount: 400, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Pelati / Gehackte Tomaten', amount: 2, unit: 'Dose', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Milch', amount: 5, unit: 'dl', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Reibkäse', amount: 150, unit: 'g', aisle: 'Kühlregal & Milchprodukte' }
+        ]
+      },
+      {
+        id: 'd13',
+        name: 'Rotes Thai-Curry mit Gemüse & Reis',
+        category: 'fleisch_vegi',
+        ingredients: [
+          { name: 'Jasminreis', amount: 300, unit: 'g', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Kokosmilch', amount: 1, unit: 'Dose', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Zucchetti', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Peperoni (rot/gelb)', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Rote Currypaste', amount: 2, unit: 'EL', aisle: 'Gewürze & Sonstiges' },
+          { name: 'Pouletbrust oder Tofu', amount: 350, unit: 'g', aisle: 'Fleisch & Alternativen' }
+        ]
+      },
+      {
+        id: 'd14',
+        name: 'Rösti mit Spiegelei & Speck',
+        category: 'kartoffeln',
+        ingredients: [
+          { name: 'Fertigrösti', amount: 500, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Eier', amount: 4, unit: 'Stk', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Bratspeck', amount: 150, unit: 'g', aisle: 'Fleisch & Alternativen' }
+        ]
+      },
+      {
+        id: 'd15',
+        name: 'Käsewähe mit gemischtem Salat',
+        category: 'schnell_reste',
+        ingredients: [
+          { name: 'Kuchenteig (rund, ausgewallt)', amount: 1, unit: 'Pack', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Reibkäse (Gruyère/Emmentaler)', amount: 250, unit: 'g', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Milch', amount: 2, unit: 'dl', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Eier', amount: 2, unit: 'Stk', aisle: 'Kühlregal & Milchprodukte' },
+          { name: 'Blattsalat', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' }
+        ]
+      },
+      {
+        id: 'd16',
+        name: 'Pouletbrust mit Gemüse & Reis',
+        category: 'fleisch_vegi',
+        ingredients: [
+          { name: 'Pouletbrust', amount: 400, unit: 'g', aisle: 'Fleisch & Alternativen' },
+          { name: 'Basmatireis', amount: 300, unit: 'g', aisle: 'Vorrat & Teigwaren' },
+          { name: 'Broccoli', amount: 1, unit: 'Stk', aisle: 'Gemüse & Früchte' },
+          { name: 'Rüebli', amount: 3, unit: 'Stk', aisle: 'Gemüse & Früchte' }
+        ]
+      }
+    ];
+
+    const DEFAULT_WEEK_PLAN = {
+      Montag: 'd2',
+      Dienstag: 'd8',
+      Mittwoch: 'd10',
+      Donnerstag: 'd3',
+      Freitag: 'd6',
+      Samstag: 'd1',
+      Sonntag: 'RESTE'
+    };
+
+    // =========================================================================
+    // 3. ZUSTANDSVERWALTUNG (LOCALSTORAGE)
+    // =========================================================================
+    let state = {
+      activeTab: 'plan',
+      poolFilter: 'ALL',
+      freeSunday: true,
+      dishes: JSON.parse(JSON.stringify(DEFAULT_DISHES)),
+      weekPlan: { ...DEFAULT_WEEK_PLAN },
+      shoppingList: []
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed.dishes)) state.dishes = parsed.dishes;
+          if (parsed.weekPlan && typeof parsed.weekPlan === 'object') state.weekPlan = parsed.weekPlan;
+          if (Array.isArray(parsed.shoppingList)) state.shoppingList = parsed.shoppingList;
+          if (typeof parsed.freeSunday === 'boolean') state.freeSunday = parsed.freeSunday;
+        }
+      } catch (err) {
+        console.error('Fehler beim Laden aus localStorage:', err);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(
+          STORAGE_KEY,
+          JSON.stringify({
+            dishes: state.dishes,
+            weekPlan: state.weekPlan,
+            shoppingList: state.shoppingList,
+            freeSunday: state.freeSunday
+          })
+        );
+      } catch (err) {
+        console.error('Fehler beim Speichern in localStorage:', err);
+      }
+    }
+
+    // =========================================================================
+    // 4. HILFSFUNKTIONEN (TOAST, CLIPBOARD, ESCAPING, CONFIRM)
+    // =========================================================================
+    let toastTimeout = null;
+    function showToast(text) {
+      const toastEl = document.getElementById('toast');
+      const textEl = document.getElementById('toast-text');
+      textEl.textContent = text;
+      toastEl.classList.remove('hidden');
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toastEl.classList.add('hidden');
+      }, 3000);
+    }
+
+    function copyTextSafe(text, successMsg) {
+      try {
+        const textarea = document.createElement('textarea');
+        textarea.value = text;
+        textarea.style.position = 'fixed';
+        textarea.style.opacity = '0';
+        document.body.appendChild(textarea);
+        textarea.select();
+        document.execCommand('copy');
+        document.body.removeChild(textarea);
+        showToast(successMsg);
+      } catch (err) {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text).then(() => showToast(successMsg));
+        } else {
+          showToast('Kopieren fehlgeschlagen – bitte manuell markieren.');
+        }
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    let confirmCallback = null;
+    function openConfirmModal(title, message, onConfirm) {
+      document.getElementById('confirm-title').textContent = title;
+      document.getElementById('confirm-message').textContent = message;
+      confirmCallback = onConfirm;
+      document.getElementById('modal-confirm').classList.remove('hidden');
+    }
+
+    function closeConfirmModal() {
+      document.getElementById('modal-confirm').classList.add('hidden');
+      confirmCallback = null;
+    }
+
+    // =========================================================================
+    // 5. RENDERING DER OBERFLÄCHE
+    // =========================================================================
+    function updateCountsAndNav() {
+      // Pool-Zähler aktualisieren
+      document.querySelectorAll('.pool-count-label').forEach((el) => {
+        el.textContent = state.dishes.length;
+      });
+
+      // Offene Einkaufsartikel-Badges aktualisieren
+      const openCount = state.shoppingList.filter((i) => !i.checked).length;
+      const badgeDesktop = document.getElementById('badge-shopping-desktop');
+      const badgeMobile = document.getElementById('badge-shopping-mobile');
+      if (openCount > 0) {
+        badgeDesktop.textContent = openCount;
+        badgeDesktop.classList.remove('hidden');
+        badgeMobile.textContent = openCount;
+        badgeMobile.classList.remove('hidden');
+      } else {
+        badgeDesktop.classList.add('hidden');
+        badgeMobile.classList.add('hidden');
+      }
+
+      // Tabs umschalten
+      ['plan', 'shopping', 'pool'].forEach((tab) => {
+        const view = document.getElementById(`view-${tab}`);
+        if (tab === state.activeTab) {
+          view.classList.remove('hidden');
+        } else {
+          view.classList.add('hidden');
+        }
+      });
+
+      // Desktop-Navigation hervorheben
+      document.querySelectorAll('.nav-btn-desktop').forEach((btn) => {
+        if (btn.dataset.tab === state.activeTab) {
+          btn.className = 'nav-btn-desktop flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition bg-white text-emerald-700 shadow-xs cursor-pointer';
+        } else {
+          btn.className = 'nav-btn-desktop flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition text-stone-600 hover:text-stone-900 cursor-pointer';
+        }
+      });
+
+      // Mobile-Navigation hervorheben
+      document.querySelectorAll('.nav-btn-mobile').forEach((btn) => {
+        if (btn.dataset.tab === state.activeTab) {
+          btn.className = 'nav-btn-mobile flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl transition text-emerald-700 font-bold cursor-pointer';
+        } else {
+          btn.className = 'nav-btn-mobile flex-1 flex flex-col items-center justify-center py-1.5 rounded-xl transition text-stone-500 font-medium cursor-pointer';
+        }
+      });
+    }
+
+    function renderWeekPlan() {
+      const container = document.getElementById('week-days-container');
+      document.getElementById('chk-free-sunday').checked = state.freeSunday;
+
+      container.innerHTML = DAYS_OF_WEEK.map((day) => {
+        const selectedId = state.weekPlan[day] || 'RESTE';
+        const dish = state.dishes.find((d) => d.id === selectedId);
+        const catObj = dish ? DISH_CATEGORIES[dish.category] : null;
+
+        const optionsHtml = state.dishes
+          .map(
+            (d) =>
+              `<option value="${escapeHtml(d.id)}" ${d.id === selectedId ? 'selected' : ''}>${escapeHtml(
+                d.name
+              )}</option>`
+          )
+          .join('');
+
+        return `
+          <div class="rounded-2xl p-4 border transition-all flex flex-col justify-between gap-3 ${
+            dish ? 'bg-white border-stone-200 shadow-xs' : 'bg-stone-100/80 border-stone-200'
+          }">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5 flex-wrap">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-stone-400 w-24">${day}</span>
+                ${
+                  catObj
+                    ? `<span class="text-xs font-semibold px-2.5 py-0.5 rounded-full border ${catObj.badge}">${catObj.label}</span>`
+                    : ''
+                }
+              </div>
+              <button type="button" data-reroll-day="${day}" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-stone-100 hover:bg-emerald-50 text-stone-700 hover:text-emerald-700 active:scale-95 text-xs font-semibold transition border border-stone-200 cursor-pointer">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5" />
+                </svg>
+                Würfeln
+              </button>
+            </div>
+
+            <div class="relative">
+              <select data-select-day="${day}" class="w-full appearance-none rounded-xl px-3.5 py-3 pr-10 text-base font-semibold border transition cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500 ${
+                dish ? 'bg-stone-50/70 border-stone-200 text-stone-900' : 'bg-white border-stone-200 text-stone-500 italic'
+              }">
+                <option value="RESTE" ${!dish ? 'selected' : ''}>🍽️ Reste / Frei / Auswärts</option>
+                <optgroup label="Eure Stammgerichte">
+                  ${optionsHtml}
+                </optgroup>
+              </select>
+              <svg class="w-5 h-5 text-stone-400 pointer-events-none absolute right-3 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderShoppingList() {
+      const container = document.getElementById('shopping-list-container');
+      const statusText = document.getElementById('shopping-status-text');
+      const clearBtn = document.getElementById('btn-clear-checked');
+
+      const openCount = state.shoppingList.filter((i) => !i.checked).length;
+      const checkedCount = state.shoppingList.filter((i) => i.checked).length;
+
+      statusText.textContent =
+        state.shoppingList.length === 0
+          ? 'Noch keine Artikel auf der Liste'
+          : openCount === 0
+          ? 'Alles erledigt!'
+          : `${openCount} offene Artikel für den Einkauf`;
+
+      if (checkedCount > 0) {
+        clearBtn.classList.remove('hidden');
+      } else {
+        clearBtn.classList.add('hidden');
+      }
+
+      if (state.shoppingList.length === 0) {
+        container.innerHTML = `
+          <div class="bg-white rounded-2xl p-8 sm:p-12 border border-stone-200 text-center space-y-4">
+            <div class="w-14 h-14 rounded-2xl bg-stone-100 text-stone-400 flex items-center justify-center mx-auto">
+              <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="9" cy="21" r="1" />
+                <circle cx="20" cy="21" r="1" />
+                <path d="M1 1h4l2.68 13.39a2 2 0 002 1.61h9.72a2 2 0 002-1.61L23 6H6" />
+              </svg>
+            </div>
+            <div class="space-y-1 max-w-md mx-auto">
+              <h3 class="text-lg font-bold text-stone-800">Eure Einkaufsliste ist noch leer</h3>
+              <p class="text-sm text-stone-500">
+                Tippt im Tab «Wochenplan» auf «Wochenplan auf Einkaufsliste setzen», um alle Zutaten automatisch zusammenzurechnen.
+              </p>
+            </div>
+            <button type="button" id="btn-jump-to-plan" class="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700 transition cursor-pointer">
+              Zum Wochenplan wechseln
+            </button>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = AISLE_CATEGORIES.map((aisle) => {
+        const items = state.shoppingList.filter((i) => i.aisle === aisle);
+        if (items.length === 0) return '';
+
+        const sorted = [...items].sort((a, b) => Number(a.checked) - Number(b.checked));
+        const remainingInAisle = items.filter((i) => !i.checked).length;
+
+        const rowsHtml = sorted
+          .map((item) => {
+            const hideQty = item.isManual && item.amount === 1 && item.unit === 'Stk';
+            const dishesSubtext =
+              item.fromDishes && item.fromDishes.length > 0
+                ? `<p class="text-xs text-stone-400 truncate mt-0.5">Für: ${escapeHtml(item.fromDishes.join(', '))}</p>`
+                : '';
+
+            return `
+              <button type="button" data-toggle-item="${escapeHtml(item.id)}" class="w-full text-left px-4 py-3.5 flex items-center gap-3.5 transition active:bg-stone-100 cursor-pointer ${
+              item.checked ? 'bg-stone-50/70 opacity-60' : 'hover:bg-stone-50'
+            }">
+                <div class="w-7 h-7 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
+                  item.checked ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-stone-300 bg-white'
+                }">
+                  ${
+                    item.checked
+                      ? '<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
+                      : ''
+                  }
+                </div>
+                <div class="flex-1 min-w-0">
+                  <div class="flex items-baseline justify-between gap-2">
+                    <span class="text-base font-semibold truncate ${
+                      item.checked ? 'line-through text-stone-400' : 'text-stone-900'
+                    }">
+                      ${escapeHtml(item.name)}
+                    </span>
+                    ${
+                      !hideQty
+                        ? `<span class="text-sm font-bold shrink-0 px-2.5 py-0.5 rounded-lg ${
+                            item.checked ? 'text-stone-400 bg-stone-100' : 'text-emerald-800 bg-emerald-50'
+                          }">${item.amount} ${escapeHtml(item.unit)}</span>`
+                        : ''
+                    }
+                  </div>
+                  ${dishesSubtext}
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        return `
+          <div class="bg-white rounded-2xl border border-stone-200 overflow-hidden shadow-xs">
+            <div class="bg-stone-100/80 px-4 py-2.5 border-b border-stone-200 flex items-center justify-between">
+              <h3 class="text-xs font-extrabold uppercase tracking-wider text-stone-600">${escapeHtml(aisle)}</h3>
+              <span class="text-xs font-semibold text-stone-400">${remainingInAisle} / ${items.length}</span>
+            </div>
+            <div class="divide-y divide-stone-100">
+              ${rowsHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderPool() {
+      const filterBar = document.getElementById('pool-filter-bar');
+      const container = document.getElementById('pool-dishes-container');
+
+      const filters = [
+        { id: 'ALL', label: `Alle (${state.dishes.length})` },
+        ...Object.entries(DISH_CATEGORIES).map(([id, obj]) => ({
+          id,
+          label: `${obj.label} (${state.dishes.filter((d) => d.category === id).length})`
+        }))
+      ];
+
+      filterBar.innerHTML = filters
+        .map(
+          (f) => `
+          <button type="button" data-pool-filter="${f.id}" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold whitespace-nowrap border transition cursor-pointer ${
+            state.poolFilter === f.id
+              ? 'bg-stone-900 text-white border-stone-900'
+              : 'bg-white text-stone-600 border-stone-200 hover:bg-stone-100'
+          }">
+            ${escapeHtml(f.label)}
+          </button>
+        `
+        )
+        .join('');
+
+      const visibleDishes =
+        state.poolFilter === 'ALL'
+          ? state.dishes
+          : state.dishes.filter((d) => d.category === state.poolFilter);
+
+      if (visibleDishes.length === 0) {
+        container.innerHTML = `
+          <div class="md:col-span-2 bg-white rounded-2xl p-8 border border-stone-200 text-center space-y-2">
+            <p class="text-base font-bold text-stone-700">Keine Gerichte in dieser Ansicht</p>
+            <p class="text-sm text-stone-500">Fügt oben über «Neues Gericht» eure eigenen Favoriten hinzu.</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = visibleDishes
+        .map((dish) => {
+          const catObj = DISH_CATEGORIES[dish.category];
+          const ingPills = (dish.ingredients || [])
+            .map(
+              (ing) =>
+                `<span class="text-xs bg-stone-100 text-stone-600 px-2 py-1 rounded-md">${ing.amount} ${escapeHtml(
+                  ing.unit
+                )} ${escapeHtml(ing.name)}</span>`
+            )
+            .join('');
+
+          return `
+            <div class="bg-white rounded-2xl p-4 border border-stone-200 shadow-xs flex flex-col justify-between gap-3">
+              <div>
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="text-base font-bold text-stone-900 leading-snug">${escapeHtml(dish.name)}</h3>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button type="button" data-edit-dish="${escapeHtml(dish.id)}" class="p-2 rounded-lg text-stone-500 hover:text-emerald-700 hover:bg-emerald-50 transition cursor-pointer" title="Bearbeiten">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                      </svg>
+                    </button>
+                    <button type="button" data-delete-dish="${escapeHtml(dish.id)}" class="p-2 rounded-lg text-stone-400 hover:text-rose-600 hover:bg-rose-50 transition cursor-pointer" title="Löschen">
+                      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                      </svg>
+                    </button>
+                  </div>
+                </div>
+                ${
+                  catObj
+                    ? `<span class="inline-block mt-1.5 text-xs font-semibold px-2.5 py-0.5 rounded-full border ${catObj.badge}">${catObj.label}</span>`
+                    : ''
+                }
+                <div class="mt-3 flex flex-wrap gap-1.5">${ingPills}</div>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    function renderAll() {
+      updateCountsAndNav();
+      renderWeekPlan();
+      renderShoppingList();
+      renderPool();
+    }
+
+    // =========================================================================
+    // 6. WOCHENPLAN-LOGIK (ZUFALLSGENERATOR OHNE DUPLIKATE)
+    // =========================================================================
+    function autoFillWeek() {
+      if (state.dishes.length === 0) {
+        showToast('Bitte legt zuerst mindestens 1 Gericht im Pool an.');
+        return;
+      }
+
+      const daysToFill = state.freeSunday ? 6 : 7;
+      const byCat = {};
+      Object.keys(DISH_CATEGORIES).forEach((catId) => {
+        byCat[catId] = state.dishes
+          .filter((d) => d.category === catId)
+          .sort(() => Math.random() - 0.5);
+      });
+
+      const picked = [];
+      const usedIds = new Set();
+
+      // Runde 1: Aus jeder Kategorie möglichst 1 Gericht ziehen für ausgewogene Woche
+      const shuffledCats = Object.keys(DISH_CATEGORIES).sort(() => Math.random() - 0.5);
+      for (const catId of shuffledCats) {
+        if (picked.length >= daysToFill) break;
+        const candidate = byCat[catId].find((d) => !usedIds.has(d.id));
+        if (candidate) {
+          picked.push(candidate);
+          usedIds.add(candidate.id);
+        }
+      }
+
+      // Runde 2: Restliche Tage ohne Duplikate aus Gesamtpool auffüllen
+      const restPool = state.dishes
+        .filter((d) => !usedIds.has(d.id))
+        .sort(() => Math.random() - 0.5);
+
+      for (const dish of restPool) {
+        if (picked.length >= daysToFill) break;
+        picked.push(dish);
+        usedIds.add(dish.id);
+      }
+
+      // Falls Pool weniger Gerichte als benötigte Tage hat, auffüllen
+      while (picked.length < daysToFill) {
+        const rnd = state.dishes[Math.floor(Math.random() * state.dishes.length)];
+        picked.push(rnd);
+      }
+
+      // Wochentags-Reihenfolge mischen
+      picked.sort(() => Math.random() - 0.5);
+
+      const newPlan = {};
+      DAYS_OF_WEEK.forEach((day, idx) => {
+        if (state.freeSunday && day === 'Sonntag') {
+          newPlan[day] = 'RESTE';
+        } else {
+          newPlan[day] = picked[idx] ? picked[idx].id : 'RESTE';
+        }
+      });
+
+      state.weekPlan = newPlan;
+      saveState();
+      renderAll();
+      showToast('Wochenplan automatisch neu gewürfelt!');
+    }
+
+    function rerollSingleDay(day) {
+      if (state.dishes.length === 0) return;
+      const usedIds = Object.values(state.weekPlan).filter((id) => id && id !== 'RESTE');
+      let candidates = state.dishes.filter((d) => !usedIds.includes(d.id));
+      if (candidates.length === 0) {
+        candidates = state.dishes.filter((d) => d.id !== state.weekPlan[day]);
+      }
+      if (candidates.length === 0) candidates = state.dishes;
+
+      const chosen = candidates[Math.floor(Math.random() * candidates.length)];
+      state.weekPlan[day] = chosen.id;
+      saveState();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 7. EINKAUFSLISTEN-LOGIK (ZUTATEN SUMMIEREN & GRUPPIEREN)
+    // =========================================================================
+    function generateShoppingListFromPlan() {
+      const aggregated = new Map();
+      const manualKeep = state.shoppingList.filter((item) => item.isManual && !item.checked);
+
+      DAYS_OF_WEEK.forEach((day) => {
+        const dishId = state.weekPlan[day];
+        if (!dishId || dishId === 'RESTE') return;
+        const dish = state.dishes.find((d) => d.id === dishId);
+        if (!dish || !Array.isArray(dish.ingredients)) return;
+
+        dish.ingredients.forEach((ing) => {
+          const cleanName = ing.name.trim();
+          const unit = ing.unit || 'Stk';
+          const key = `${cleanName.toLowerCase()}__${unit}`;
+          const qty = parseFloat(ing.amount) || 0;
+
+          if (aggregated.has(key)) {
+            const existing = aggregated.get(key);
+            existing.amount = Math.round((existing.amount + qty) * 100) / 100;
+            if (!existing.fromDishes.includes(dish.name)) {
+              existing.fromDishes.push(dish.name);
+            }
+          } else {
+            aggregated.set(key, {
+              id: `shop_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+              name: cleanName,
+              amount: qty,
+              unit,
+              aisle: ing.aisle || 'Vorrat & Teigwaren',
+              checked: false,
+              isManual: false,
+              fromDishes: [dish.name]
+            });
+          }
+        });
+      });
+
+      state.shoppingList = [...Array.from(aggregated.values()), ...manualKeep];
+      state.activeTab = 'shopping';
+      saveState();
+      renderAll();
+      showToast(`${aggregated.size} Zutaten auf die Einkaufsliste gesetzt!`);
+    }
+
+    // =========================================================================
+    // 8. GERICHTE-EDITOR MODAL LOGIK
+    // =========================================================================
+    function createIngredientRowElement(ing = { name: '', amount: 1, unit: 'Stk', aisle: 'Vorrat & Teigwaren' }) {
+      const row = document.createElement('div');
+      row.className = 'ing-row bg-stone-50 p-3 rounded-xl border border-stone-200 grid grid-cols-12 gap-2 items-center';
+
+      const unitOptions = UNITS.map(
+        (u) => `<option value="${u}" ${u === ing.unit ? 'selected' : ''}>${u}</option>`
+      ).join('');
+
+      const aisleOptions = AISLE_CATEGORIES.map(
+        (a) => `<option value="${a}" ${a === ing.aisle ? 'selected' : ''}>${a}</option>`
+      ).join('');
+
+      row.innerHTML = `
+        <input type="number" step="any" min="0" value="${ing.amount}" class="ing-amount col-span-3 sm:col-span-2 rounded-lg border border-stone-300 bg-white px-2.5 py-2 text-sm font-semibold text-center" placeholder="Menge" />
+        <select class="ing-unit col-span-3 sm:col-span-2 rounded-lg border border-stone-300 bg-white px-1.5 py-2 text-sm">${unitOptions}</select>
+        <input type="text" value="${escapeHtml(ing.name)}" placeholder="Zutat (z. B. Peperoni)" class="ing-name col-span-6 sm:col-span-4 rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm font-medium" />
+        <select class="ing-aisle col-span-10 sm:col-span-3 rounded-lg border border-stone-300 bg-white px-2 py-2 text-xs text-stone-600">${aisleOptions}</select>
+        <button type="button" class="btn-remove-ing col-span-2 sm:col-span-1 flex items-center justify-center p-2 text-stone-400 hover:text-rose-600 cursor-pointer" title="Entfernen">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+          </svg>
+        </button>
+      `;
+
+      row.querySelector('.btn-remove-ing').addEventListener('click', () => {
+        row.remove();
+      });
+
+      return row;
+    }
+
+    function openDishModal(dish = null) {
+      const modal = document.getElementById('modal-dish');
+      const title = document.getElementById('modal-dish-title');
+      const idInput = document.getElementById('dish-edit-id');
+      const nameInput = document.getElementById('dish-edit-name');
+      const catSelect = document.getElementById('dish-edit-category');
+      const rowsContainer = document.getElementById('dish-ingredients-rows');
+
+      rowsContainer.innerHTML = '';
+
+      if (dish) {
+        title.textContent = 'Gericht bearbeiten';
+        idInput.value = dish.id;
+        nameInput.value = dish.name;
+        catSelect.value = dish.category || 'pasta_reis';
+        (dish.ingredients && dish.ingredients.length > 0
+          ? dish.ingredients
+          : [{ name: '', amount: 1, unit: 'Stk', aisle: 'Vorrat & Teigwaren' }]
+        ).forEach((ing) => rowsContainer.appendChild(createIngredientRowElement(ing)));
+      } else {
+        title.textContent = 'Neues Stammgericht anlegen';
+        idInput.value = '';
+        nameInput.value = '';
+        catSelect.value = 'pasta_reis';
+        rowsContainer.appendChild(createIngredientRowElement());
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(() => nameInput.focus(), 50);
+    }
+
+    function closeDishModal() {
+      document.getElementById('modal-dish').classList.add('hidden');
+    }
+
+    function saveDishFromModal() {
+      const id = document.getElementById('dish-edit-id').value;
+      const name = document.getElementById('dish-edit-name').value.trim();
+      const category = document.getElementById('dish-edit-category').value;
+
+      if (!name) {
+        showToast('Bitte einen Namen für das Gericht eingeben.');
+        return;
+      }
+
+      const ingredients = [];
+      document.querySelectorAll('#dish-ingredients-rows .ing-row').forEach((row) => {
+        const ingName = row.querySelector('.ing-name').value.trim();
+        if (ingName) {
+          ingredients.push({
+            name: ingName,
+            amount: parseFloat(row.querySelector('.ing-amount').value) || 1,
+            unit: row.querySelector('.ing-unit').value,
+            aisle: row.querySelector('.ing-aisle').value
+          });
+        }
+      });
+
+      if (id) {
+        state.dishes = state.dishes.map((d) =>
+          d.id === id ? { ...d, name, category, ingredients } : d
+        );
+        showToast(`«${name}» aktualisiert`);
+      } else {
+        state.dishes.unshift({
+          id: `dish_${Date.now()}`,
+          name,
+          category,
+          ingredients
+        });
+        showToast(`«${name}» zum Pool hinzugefügt`);
+      }
+
+      saveState();
+      closeDishModal();
+      renderAll();
+    }
+
+    // =========================================================================
+    // 9. BACKUP / TEILEN (KOMPAKTER CODE & JSON EXPORT/IMPORT)
+    // =========================================================================
+    function buildExportPayload() {
+      return {
+        app: 'WochenMenueCH',
+        version: 1,
+        exportedAt: new Date().toISOString(),
+        dishes: state.dishes,
+        weekPlan: state.weekPlan,
+        shoppingList: state.shoppingList,
+        freeSunday: state.freeSunday
+      };
+    }
+
+    function encodeCompactCode(obj) {
+      const jsonStr = JSON.stringify(obj);
+      const utf8Bytes = new TextEncoder().encode(jsonStr);
+      let binary = '';
+      utf8Bytes.forEach((b) => (binary += String.fromCharCode(b)));
+      return 'WM1:' + btoa(binary);
+    }
+
+    function decodeCompactCode(input) {
+      const trimmed = input.trim();
+      if (trimmed.startsWith('WM1:')) {
+        const b64 = trimmed.slice(4);
+        const binary = atob(b64);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+          bytes[i] = binary.charCodeAt(i);
+        }
+        const jsonStr = new TextDecoder().decode(bytes);
+        return JSON.parse(jsonStr);
+      }
+      return JSON.parse(trimmed);
+    }
+
+    function applyImportedData(rawString) {
+      try {
+        const parsed = decodeCompactCode(rawString);
+        if (!parsed || !Array.isArray(parsed.dishes) || typeof parsed.weekPlan !== 'object') {
+          throw new Error('Ungültiges Format');
+        }
+        state.dishes = parsed.dishes;
+        state.weekPlan = parsed.weekPlan;
+        state.shoppingList = Array.isArray(parsed.shoppingList) ? parsed.shoppingList : [];
+        if (typeof parsed.freeSunday === 'boolean') state.freeSunday = parsed.freeSunday;
+
+        saveState();
+        renderAll();
+        document.getElementById('textarea-import-code').value = '';
+        document.getElementById('modal-backup').classList.add('hidden');
+        showToast('Daten erfolgreich vom anderen Gerät übernommen!');
+      } catch (err) {
+        showToast('Ungültiger Code oder fehlerhafte JSON-Datei.');
+      }
+    }
+
+    // =========================================================================
+    // 10. EVENT-LISTENER VERKNÜPFEN
+    // =========================================================================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      renderAll();
+
+      // Tab-Navigation (Desktop & Mobile)
+      document.querySelectorAll('[data-tab]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          renderAll();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      // Sonntag frei Checkbox
+      document.getElementById('chk-free-sunday').addEventListener('change', (e) => {
+        state.freeSunday = e.target.checked;
+        saveState();
+      });
+
+      // Woche automatisch füllen
+      document.getElementById('btn-autofill-week').addEventListener('click', autoFillWeek);
+
+      // Einzelnen Tag würfeln oder manuell wählen (Event Delegation)
+      document.getElementById('week-days-container').addEventListener('click', (e) => {
+        const rerollBtn = e.target.closest('[data-reroll-day]');
+        if (rerollBtn) {
+          rerollSingleDay(rerollBtn.dataset.rerollDay);
+        }
+      });
+
+      document.getElementById('week-days-container').addEventListener('change', (e) => {
+        const selectEl = e.target.closest('[data-select-day]');
+        if (selectEl) {
+          state.weekPlan[selectEl.dataset.selectDay] = selectEl.value;
+          saveState();
+          renderWeekPlan();
+        }
+      });
+
+      // Wochenplan als Text kopieren
+      document.getElementById('btn-copy-plan-text').addEventListener('click', () => {
+        const lines = ['🍽️ *Unser Wochenplan:*', ''];
+        DAYS_OF_WEEK.forEach((day) => {
+          const dish = state.dishes.find((d) => d.id === state.weekPlan[day]);
+          lines.push(`• *${day}:* ${dish ? dish.name : 'Reste / Frei / Auswärts'}`);
+        });
+        copyTextSafe(lines.join('\n'), 'Wochenplan als Text kopiert!');
+      });
+
+      // Wochenplan auf Einkaufsliste setzen
+      document.getElementById('btn-push-to-shopping').addEventListener('click', generateShoppingListFromPlan);
+
+      // Zusatzartikel auf Einkaufsliste
+      document.getElementById('form-quick-add').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('input-quick-name');
+        const aisle = document.getElementById('select-quick-aisle').value;
+        const name = input.value.trim();
+        if (!name) return;
+
+        state.shoppingList.unshift({
+          id: `manual_${Date.now()}`,
+          name,
+          amount: 1,
+          unit: 'Stk',
+          aisle,
+          checked: false,
+          isManual: true,
+          fromDishes: []
+        });
+        input.value = '';
+        saveState();
+        renderAll();
+        showToast(`«${name}» hinzugefügt`);
+      });
+
+      // Einkaufsliste abhaken & Zurück-Button
+      document.getElementById('shopping-list-container').addEventListener('click', (e) => {
+        const toggleBtn = e.target.closest('[data-toggle-item]');
+        if (toggleBtn) {
+          const id = toggleBtn.dataset.toggleItem;
+          state.shoppingList = state.shoppingList.map((item) =>
+            item.id === id ? { ...item, checked: !item.checked } : item
+          );
+          saveState();
+          renderAll();
+          return;
+        }
+        if (e.target.closest('#btn-jump-to-plan')) {
+          state.activeTab = 'plan';
+          renderAll();
+        }
+      });
+
+      // Abgehakte Artikel löschen
+      document.getElementById('btn-clear-checked').addEventListener('click', () => {
+        state.shoppingList = state.shoppingList.filter((i) => !i.checked);
+        saveState();
+        renderAll();
+        showToast('Abgehakte Artikel entfernt');
+      });
+
+      // Einkaufsliste als Text kopieren
+      document.getElementById('btn-copy-shopping-text').addEventListener('click', () => {
+        const openItems = state.shoppingList.filter((i) => !i.checked);
+        if (openItems.length === 0) {
+          showToast('Keine offenen Artikel auf der Liste.');
+          return;
+        }
+        const lines = ['🛒 *Einkaufsliste:*', ''];
+        AISLE_CATEGORIES.forEach((aisle) => {
+          const items = openItems.filter((i) => i.aisle === aisle);
+          if (items.length > 0) {
+            lines.push(`*${aisle}*`);
+            items.forEach((item) => {
+              const qty = item.isManual && item.amount === 1 && item.unit === 'Stk' ? '' : `${item.amount} ${item.unit} `;
+              lines.push(`- ${qty}${item.name}`);
+            });
+            lines.push('');
+          }
+        });
+        copyTextSafe(lines.join('\n').trim(), 'Einkaufsliste kopiert!');
+      });
+
+      // Pool Filter & Karten-Buttons
+      document.getElementById('pool-filter-bar').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pool-filter]');
+        if (btn) {
+          state.poolFilter = btn.dataset.poolFilter;
+          renderPool();
+        }
+      });
+
+      document.getElementById('pool-dishes-container').addEventListener('click', (e) => {
+        const editBtn = e.target.closest('[data-edit-dish]');
+        if (editBtn) {
+          const dish = state.dishes.find((d) => d.id === editBtn.dataset.editDish);
+          if (dish) openDishModal(dish);
+          return;
+        }
+        const delBtn = e.target.closest('[data-delete-dish]');
+        if (delBtn) {
+          const id = delBtn.dataset.deleteDish;
+          state.dishes = state.dishes.filter((d) => d.id !== id);
+          DAYS_OF_WEEK.forEach((day) => {
+            if (state.weekPlan[day] === id) state.weekPlan[day] = 'RESTE';
+          });
+          saveState();
+          renderAll();
+          showToast('Gericht gelöscht');
+        }
+      });
+
+      // Neues Gericht & Dish Modal Buttons
+      document.getElementById('btn-new-dish').addEventListener('click', () => openDishModal(null));
+      document.getElementById('btn-close-dish-modal').addEventListener('click', closeDishModal);
+      document.getElementById('btn-cancel-dish-modal').addEventListener('click', closeDishModal);
+      document.getElementById('btn-add-ingredient-row').addEventListener('click', () => {
+        document.getElementById('dish-ingredients-rows').appendChild(createIngredientRowElement());
+      });
+      document.getElementById('btn-submit-dish-form').addEventListener('click', saveDishFromModal);
+      document.getElementById('form-dish').addEventListener('submit', (e) => {
+        e.preventDefault();
+        saveDishFromModal();
+      });
+
+      // Pool Reset / Alle löschen
+      document.getElementById('btn-restore-defaults').addEventListener('click', () => {
+        openConfirmModal(
+          'Standard-Gerichte wiederherstellen?',
+          'Euer aktueller Pool wird durch die 16 Schweizer Alltagsgerichte ersetzt.',
+          () => {
+            state.dishes = JSON.parse(JSON.stringify(DEFAULT_DISHES));
+            saveState();
+            renderAll();
+            showToast('16 Schweizer Standard-Gerichte geladen');
+          }
+        );
+      });
+
+      document.getElementById('btn-delete-all-dishes').addEventListener('click', () => {
+        openConfirmModal(
+          'Wirklich alle Gerichte löschen?',
+          'Danach ist euer Pool leer und ihr könnt eure eigenen ~20 Favoriten von Grund auf eintragen.',
+          () => {
+            state.dishes = [];
+            DAYS_OF_WEEK.forEach((day) => (state.weekPlan[day] = 'RESTE'));
+            saveState();
+            renderAll();
+            showToast('Pool geleert');
+          }
+        );
+      });
+
+      // Bestätigungs-Modal Buttons
+      document.getElementById('btn-confirm-cancel').addEventListener('click', closeConfirmModal);
+      document.getElementById('btn-confirm-ok').addEventListener('click', () => {
+        if (typeof confirmCallback === 'function') confirmCallback();
+        closeConfirmModal();
+      });
+
+      // Backup / Teilen Modal
+      document.getElementById('btn-open-backup').addEventListener('click', () => {
+        document.getElementById('modal-backup').classList.remove('hidden');
+      });
+      document.getElementById('btn-close-backup-modal').addEventListener('click', () => {
+        document.getElementById('modal-backup').classList.add('hidden');
+      });
+
+      document.getElementById('btn-copy-sync-code').addEventListener('click', () => {
+        const code = encodeCompactCode(buildExportPayload());
+        copyTextSafe(code, 'Austausch-Code kopiert! Jetzt per WhatsApp/Signal senden.');
+      });
+
+      document.getElementById('btn-download-json').addEventListener('click', () => {
+        const dataStr = JSON.stringify(buildExportPayload(), null, 2);
+        const blob = new Blob([dataStr], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `wochenmenue-backup-${new Date().toISOString().slice(0, 10)}.json`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+        showToast('JSON-Backup heruntergeladen');
+      });
+
+      document.getElementById('btn-apply-import').addEventListener('click', () => {
+        const raw = document.getElementById('textarea-import-code').value;
+        if (!raw.trim()) {
+          showToast('Bitte zuerst einen Code einfügen.');
+          return;
+        }
+        applyImportedData(raw);
+      });
+
+      document.getElementById('input-import-json-file').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          applyImportedData(ev.target.result);
+          e.target.value = '';
+        };
+        reader.readAsText(file);
+      });
+    });
+  </script>
+</body>
+</html>
